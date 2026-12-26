@@ -902,7 +902,39 @@
           hours: horas.slice(0, 24), days
         });
       }
-      renderSelect();
+          async function cargarSol(city) {
+        let caja = el('solCard');
+        if (!caja) {
+          caja = document.createElement('section');
+          caja.id = 'solCard';
+          caja.className = 'card';
+          document.querySelector('.hero').after(caja);
+        }
+        const titulo = '<div class="section-h"><span>Sol para las placas</span><span class="section-sub">Open-Meteo</span></div>';
+        caja.innerHTML = titulo + 'Cargando...';
+        try {
+          const nombre = city.name.split(', ').reverse().join(' ');
+          const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(nombre)}&countryCode=ES&count=10&language=es`)).json();
+          const lista = g.results || [];
+          const sitio = lista.find(x => norm(x.admin2).includes(norm(city.prov))) || lista[0];
+          if (!sitio) throw new Error('municipio no localizado');
+          const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${sitio.latitude}&longitude=${sitio.longitude}&daily=sunrise,sunset,sunshine_duration,shortwave_radiation_sum&timezone=Europe%2FMadrid&forecast_days=7`)).json();
+          const d = j.daily;
+          if (currentCity !== city) return;
+          caja.innerHTML = titulo + d.time.map((t, i) => {
+            const dia = i === 0 ? 'Hoy' : new Date(t + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+            const horas = (d.sunshine_duration[i] / 3600).toFixed(1).replace('.', ',');
+            const kwh = (d.shortwave_radiation_sum[i] / 3.6).toFixed(1).replace('.', ',');
+            return `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem">
+              <b>${dia}</b> · ${horas} h de sol · ${kwh} kWh/m²<br>
+              <span style="color:var(--muted)">Amanece ${d.sunrise[i].slice(11)} · Anochece ${d.sunset[i].slice(11)}</span></div>`;
+          }).join('');
+        } catch (e) {
+          caja.innerHTML = titulo + 'No disponible: ' + e.message;
+        }
+      }
+      const cargarTiempo = loadWeather;
+      loadWeather = (city) => { cargarSol(city); return cargarTiempo(city); };  renderSelect();
       updateCatalogCounter();
       loadCatalogoINE();
       loadWeather(currentCity);
