@@ -826,7 +826,82 @@
       });
       el('syncMunBtn').addEventListener('click', () => loadCatalogoINE(true));
       el('useAemetLink').addEventListener('click', () => el('openKeyBtn').click());
+      async function fetchAemet(city) {
+        async function pedir(tipo) {
+          const leer = async (u) => {
+            const r = await fetch(u);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const b = await r.arrayBuffer();
+            try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); }
+            catch (_) { return JSON.parse(new TextDecoder('iso-8859-15').decode(b)); }
+          };
+          const j = await leer(`https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio/${tipo}/${city.ine}?api_key=${encodeURIComponent(apiKey)}`);
+          if (!j.datos) throw new Error(j.descripcion || 'Sin enlace AEMET');
+          return (await leer(j.datos))[0];
+        }
 
+        const [porHoras, porDias] = await Promise.all([pedir('horaria'), pedir('diaria')]);
+        const ahora = new Date();
+        const p2 = (n) => String(n).padStart(2, '0');
+        const hoy = `${ahora.getFullYear()}-${p2(ahora.getMonth() + 1)}-${p2(ahora.getDate())}`;
+        const actual = `${hoy} ${p2(ahora.getHours())}`;
+        const dato = (lista, hh) => (lista || []).find(x => x.periodo === hh) || {};
+
+        const dias = porHoras.prediccion.dia;
+        const lluvia = (i, h) => {
+          const busca = (d, test) => ((d && d.probPrecipitacion) || []).find(p =>
+            test(Number(p.periodo.slice(0, 2)), Number(p.periodo.slice(2))));
+          const p = busca(dias[i], (a, b) => h >= a && (h < b || a > b)) ||
+                    busca(dias[i - 1], (a, b) => a > b && h < b);
+          return p ? Number(p.value) || 0 : 0;
+        };
+
+        const horas = [];
+        dias.forEach((d, i) => {
+          const fecha = d.fecha.slice(0, 10);
+          (d.temperatura || []).forEach(t => {
+            const hh = t.periodo;
+            if (`${fecha} ${hh}` < actual) return;
+            const cielo = dato(d.estadoCielo, hh);
+            const desc = cielo.descripcion || 'Predicción AEMET';
+            const noche = String(cielo.value || '').endsWith('n');
+            const icon = /lluvia|llovizna|tormenta|chubasco|nieve/i.test(desc) ? 'rain'
+              : /despejado|poco nuboso/i.test(desc) ? (noche ? 'moon' : 'sun') : 'cloud';
+            const v = (d.vientoAndRachaMax || []).find(x => x.periodo === hh && x.velocidad) || {};
+            horas.push({
+              label: (fecha === hoy ? '' : 'mañ. ') + hh + 'h',
+              hora: hh, temp: Number(t.value), desc, icon,
+              rain: lluvia(i, Number(hh)),
+              feels: Number(dato(d.sensTermica, hh).value ?? t.value),
+              hum: Number(dato(d.humedadRelativa, hh).value ?? 0),
+              viento: Number([].concat(v.velocidad || 0)[0]),
+              dir: [].concat(v.direccion || '')[0]
+            });
+          });
+        });
+        if (!horas.length) throw new Error('Sin datos horarios');
+
+        const days = porDias.prediccion.dia
+          .filter(d => d.fecha.slice(0, 10) >= hoy)
+          .map(d => {
+            const rain = Math.max(0, ...(d.probPrecipitacion || []).map(x => Number(x.value) || 0));
+            const fecha = d.fecha.slice(0, 10);
+            return {
+              name: fecha === hoy ? 'Hoy' : new Date(fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }),
+              min: Number(d.temperatura.minima), max: Number(d.temperatura.maxima),
+              rain, icon: rain >= 50 ? 'rain' : 'cloud'
+            };
+          });
+
+        const c = horas[0];
+        setSourceBadge(true, `Predicción de AEMET elaborada para ${porHoras.nombre}. Fuente: AEMET.`);
+        renderWeather({
+          name: porHoras.nombre, prov: porHoras.provincia || city.prov || '',
+          temp: c.temp, feels: c.feels, humidity: c.hum, windSpeed: c.viento, windDir: c.dir,
+          rainProb: c.rain, desc: c.desc, timeLabel: c.hora + ':00', icon: c.icon,
+          hours: horas.slice(0, 24), days
+        });
+      }
       renderSelect();
       updateCatalogCounter();
       loadCatalogoINE();
