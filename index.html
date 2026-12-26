@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tiempo AEMET</title>
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tiempo AEMET">
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #131c2e;
+      --surface-2: #19253c;
+      --border: #263552;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #1d4ed8;
+      --blue-dark: #1e3a8a;
+      --hero-grad: linear-gradient(145deg, #1d4ed8 0%, #1e3a8a 65%, #172554 100%);
+      --accent-rain: #38bdf8;
+      --ok-bg: rgba(22, 101, 52, 0.25);
+      --ok-text: #86efac;
+      --warn-bg: rgba(146, 64, 14, 0.28);
+      --warn-text: #fcd34d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 44px; -webkit-font-smoothing: antialiased; }
+
+    header {
+      background: var(--blue-dark);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .header-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill.aemet { background: var(--ok-bg); color: var(--ok-text); border-color: rgba(134,239,172,0.35); }
+    .pill.fallback { background: var(--warn-bg); color: var(--warn-text); border-color: rgba(252,211,77,0.35); }
+    .btn-header {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    main { max-width: 820px; margin: 14px auto; padding: 0 14px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .controls { display: flex; flex-direction: column; gap: 10px; }
+    select, input[type="text"], input[type="password"] {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: #60a5fa; }
+    .search-row { display: flex; gap: 8px; }
+    .search-row input { flex: 1; }
+    .btn-ver {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .source-line {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .source-line button {
+      background: none;
+      border: none;
+      color: #60a5fa;
+      text-decoration: underline;
+      font: inherit;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .hero {
+      background: var(--hero-grad);
+      border-radius: 18px;
+      padding: 20px;
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.45);
+    }
+    .hero-city { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .hero-temp { font-size: 4rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+    .hero-icon svg { width: 76px; height: 76px; }
+    .hero-desc { margin-top: 12px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.22); font-size: 0.98rem; color: rgba(255,255,255,0.92); }
+    .hero-meta {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 20px;
+      padding-top: 16px;
+    }
+    .meta-k { font-size: 0.8rem; color: rgba(255,255,255,0.75); }
+    .meta-v { font-size: 1.08rem; font-weight: 700; margin-top: 2px; }
+
+    .section-h { font-size: 1rem; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .section-sub { font-size: 0.76rem; color: var(--muted); font-weight: 500; }
+
+    .hours-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+    .hour-tile {
+      flex: 0 0 76px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .hour-tile.now { border-color: #60a5fa; background: rgba(29,78,216,0.22); }
+    .hour-lbl { font-size: 0.76rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .hour-tile svg { width: 26px; height: 26px; }
+    .hour-t { font-size: 1.02rem; font-weight: 700; }
+    .hour-r { font-size: 0.75rem; color: var(--accent-rain); font-weight: 700; }
+
+    .days-list { display: flex; flex-direction: column; gap: 4px; }
+    .day-row {
+      display: grid;
+      grid-template-columns: 74px 28px 34px 1fr 34px 44px;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 4px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.88rem;
+    }
+    .day-row:last-child { border-bottom: none; }
+    .day-name { font-weight: 600; }
+    .day-row svg { width: 22px; height: 22px; }
+    .day-rain { font-size: 0.76rem; color: var(--accent-rain); font-weight: 700; text-align: right; }
+    .day-min { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .day-max { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-bg { height: 6px; background: #263552; border-radius: 999px; position: relative; overflow: hidden; }
+    .bar-fg { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #f59e0b); }
+
+    .radar-controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .radar-controls select { flex: 1; min-width: 190px; }
+    .radar-box {
+      position: relative;
+      background: #070d18;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      max-height: 430px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+    .radar-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .radar-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(11,18,32,0.85);
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 430px;
+      padding: 20px;
+    }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 8px; }
+    .modal p { font-size: 0.85rem; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .btn-sec {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 200;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="header-title">Tiempo AEMET</div>
+      <div class="header-actions">
+        <span id="modePill" class="pill fallback">Open-Meteo</span>
+        <button id="openKeyBtn" class="btn-header" type="button">API Key</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <select id="citySelect" aria-label="Municipios destacados"></select>
+      <div class="search-row">
+        <input id="searchInput" type="text" list="municipiosDatalist" placeholder="Nombre de la lista o código INE" autocomplete="off">
+        <datalist id="municipiosDatalist"></datalist>
+        <button id="verBtn" class="btn-ver" type="button">Ver</button>
+      </div>
+      <div id="sourceLine" class="source-line">
+        Datos de Open-Meteo.com, no de AEMET. <button id="useAemetLink" type="button">Usar AEMET</button>
+      </div>
+    </section>
+
+    <section class="hero">
+      <div id="heroCity" class="hero-city">Cabeza del Buey (Badajoz)</div>
+      <div class="hero-top">
+        <div id="heroTemp" class="hero-temp">8°</div>
+        <div id="heroIcon" class="hero-icon"></div>
+      </div>
+      <div id="heroDesc" class="hero-desc">Despejado · previsto a las 21:00</div>
+      <div class="hero-meta">
+        <div><div class="meta-k">Sensación</div><div id="metaFeels" class="meta-v">7°</div></div>
+        <div><div class="meta-k">Humedad</div><div id="metaHum" class="meta-v">71 %</div></div>
+        <div><div class="meta-k">Viento</div><div id="metaWind" class="meta-v">8 km/h O</div></div>
+        <div><div class="meta-k">Prob. lluvia</div><div id="metaRain" class="meta-v">0 %</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-h">
+        <span>Próximas 24 horas</span>
+        <span id="munCountSub" class="section-sub">Cargando catálogo INE...</span>
+      </div>
+      <div id="hoursStrip" class="hours-strip"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-h"><span>Próximos días</span></div>
+      <div id="daysList" class="days-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-h"><span>Radar de lluvias</span></div>
+      <div class="radar-controls">
+        <select id="radarSelect" aria-label="Radar AEMET">
+          <option value="nacional">Radar Nacional (Toda España)</option>
+          <option value="ma">Regional: Madrid</option>
+          <option value="cc">Regional: Cáceres (Extremadura)</option>
+          <option value="va">Regional: Valencia</option>
+          <option value="ba">Regional: Barcelona</option>
+          <option value="se">Regional: Sevilla</option>
+          <option value="ml">Regional: Málaga</option>
+          <option value="za">Regional: Zaragoza</option>
+          <option value="bi">Regional: Bilbao</option>
+          <option value="co">Regional: A Coruña</option>
+          <option value="pm">Regional: Palma de Mallorca</option>
+          <option value="mu">Regional: Murcia</option>
+          <option value="vd">Regional: Valladolid</option>
+          <option value="sa">Regional: Asturias</option>
+          <option value="st">Regional: Santander</option>
+          <option value="al">Regional: Almería</option>
+          <option value="ca">Regional: Las Palmas (Canarias)</option>
+        </select>
+        <button id="refreshRadarBtn" class="btn-sec" type="button">Actualizar</button>
+      </div>
+      <div id="radarBox" class="radar-box"></div>
+    </section>
+  </main>
+
+  <div id="keyModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>API Key de AEMET OpenData</h2>
+      <p>Se guarda en <code>localStorage</code> en este navegador. Si la dejas vacía o AEMET falla/bloquea CORS, la app usa <strong>Open-Meteo</strong> automáticamente.</p>
+      <input id="apiKeyInput" type="password" placeholder="Pega aquí tu API Key de AEMET">
+      <div class="modal-actions">
+        <button id="syncMunBtn" class="btn-sec" type="button">Descargar 8.100+ INE</button>
+        <button id="clearKeyBtn" class="btn-sec" type="button">Borrar</button>
+        <button id="closeKeyBtn" class="btn-sec" type="button">Cerrar</button>
+        <button id="saveKeyBtn" class="btn-ver" style="padding:8px 14px" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function() {
+      const KEY_STORAGE = 'aemet_api_key_v1';
+      const CITY_STORAGE = 'aemet_selected_city_v1';
+      const MUN_CACHE = 'aemet_municipios_es_v1';
+
+      const FEATURED = [
+        { ine: '06023', name: 'Cabeza del Buey', prov: 'Badajoz' },
+        { ine: '28065', name: 'Getafe', prov: 'Madrid' },
+        { ine: '28079', name: 'Madrid', prov: 'Madrid' },
+        { ine: '28058', name: 'Fuenlabrada', prov: 'Madrid' },
+        { ine: '08019', name: 'Barcelona', prov: 'Barcelona' },
+        { ine: '46250', name: 'Valencia', prov: 'Valencia' },
+        { ine: '41091', name: 'Sevilla', prov: 'Sevilla' },
+        { ine: '50297', name: 'Zaragoza', prov: 'Zaragoza' },
+        { ine: '29067', name: 'Málaga', prov: 'Málaga' },
+        { ine: '30030', name: 'Murcia', prov: 'Murcia' },
+        { ine: '06015', name: 'Badajoz', prov: 'Badajoz' },
+        { ine: '10037', name: 'Cáceres', prov: 'Cáceres' }
+      ];
+
+      let catalogo = [...FEATURED];
+      let apiKey = safeGet(KEY_STORAGE);
+      let currentCity = loadSavedCity();
+
+      const el = (id) => document.getElementById(id);
+
+      function safeGet(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }
+      function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+      function safeDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
+
+      function loadSavedCity() {
+        try {
+          const raw = safeGet(CITY_STORAGE);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.ine) return parsed;
+          }
+        } catch (_) {}
+        return FEATURED[0];
+      }
+
+      let toastTimer = null;
+      function toast(msg) {
+        const t = el('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+      }
+
+      function norm(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      }
+
+      function iconSvg(kind) {
+        if (kind === 'moon') {
+          return '<svg viewBox="0 0 64 64"><path fill="#f8fafc" d="M44 41a18 18 0 0 1-17-28 19 19 0 1 0 24 24 18 18 0 0 1-7 4z"/></svg>';
+        }
+        if (kind === 'rain') {
+          return '<svg viewBox="0 0 64 64"><path fill="#94a3b8" d="M19 38h27a9 9 0 0 0 1-18 12 12 0 0 0-23-3 9 9 0 0 0-5 21z"/><g stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"><line x1="23" y1="44" x2="20" y2="54"/><line x1="34" y1="44" x2="31" y2="54"/><line x1="45" y1="44" x2="42" y2="54"/></g></svg>';
+        }
+        if (kind === 'cloud') {
+          return '<svg viewBox="0 0 64 64"><path fill="#cbd5e1" d="M18 43h29a10 10 0 0 0 1-20 13 13 0 0 0-25-3 10 10 0 0 0-5 23z"/></svg>';
+        }
+        return '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" fill="#fbbf24"/></svg>';
+      }
+
+      function degToDir(deg) {
+        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+        return dirs[Math.round(((deg % 360) / 45)) % 8];
+      }
+
+      function renderSelect() {
+        const sel = el('citySelect');
+        sel.innerHTML = FEATURED.map(c => `<option value="${c.ine}">${c.name}</option>`).join('');
+        if (FEATURED.some(c => c.ine === currentCity.ine)) {
+          sel.value = currentCity.ine;
+        }
+      }
+
+      function updateCatalogCounter() {
+        el('munCountSub').textContent = catalogo.length > 100
+          ? `${catalogo.length.toLocaleString('es-ES')} municipios INE`
+          : '54+ lugares (carga INE para 8.100+)';
+      }
+
+      async function loadCatalogoINE(forceFromApi = false) {
+        if (!forceFromApi) {
+          const cached = safeGet(MUN_CACHE);
+          if (cached) {
+            try {
+              const arr = JSON.parse(cached);
+              if (Array.isArray(arr) && arr.length > 1000) {
+                catalogo = arr;
+                updateCatalogCounter();
+                return;
+              }
+            } catch (_) {}
+          }
+          // Intento opcional de municipios.json local si el usuario lo subió
+          try {
+            const r = await fetch('./municipios.json', { cache: 'no-store' });
+            if (r.ok) {
+              const raw = await r.json();
+              const parsed = raw.map(m => ({
+                ine: String(m.id || m.ine || '').replace(/^id/i, '').padStart(5, '0'),
+                name: m.nombre || m.name || '',
+                prov: m.provincia || m.prov || ''
+              })).filter(m => m.ine.length === 5 && m.name);
+              if (parsed.length > 1000) {
+                catalogo = parsed;
+                safeSet(MUN_CACHE, JSON.stringify(parsed));
+                updateCatalogCounter();
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (!apiKey) {
+          updateCatalogCounter();
+          return;
+        }
+        try {
+          const r1 = await fetch(`https://opendata.aemet.es/opendata/api/maestro/municipios?api_key=${encodeURIComponent(apiKey)}`);
+          if (!r1.ok) throw new Error('HTTP ' + r1.status);
+          const j1 = await r1.json();
+          if (!j1.datos) throw new Error(j1.descripcion || 'Sin enlace maestro');
+          const r2 = await fetch(j1.datos);
+          const raw = await r2.json();
+          const parsed = raw.map(m => ({
+            ine: String(m.id || '').replace(/^id/i, '').padStart(5, '0'),
+            name: m.nombre || '',
+            prov: m.provincia || ''
+          })).filter(m => m.ine.length === 5 && m.name);
+          if (parsed.length > 1000) {
+            catalogo = parsed;
+            safeSet(MUN_CACHE, JSON.stringify(parsed));
+            updateCatalogCounter();
+            toast(`Catálogo INE actualizado (${parsed.length} municipios)`);
+          }
+        } catch (err) {
+          updateCatalogCounter();
+          if (forceFromApi) toast('No se pudo descargar el maestro INE: ' + err.message);
+        }
+      }
+
+      function setSourceBadge(isAemet, message) {
+        const pill = el('modePill');
+        const line = el('sourceLine');
+        if (isAemet) {
+          pill.className = 'pill aemet';
+          pill.textContent = 'AEMET';
+          line.innerHTML = message || 'Predicción de AEMET OpenData en tiempo real.';
+        } else {
+          pill.className = 'pill fallback';
+          pill.textContent = 'Open-Meteo';
+          line.innerHTML = (message || 'Datos de Open-Meteo.com, no de AEMET.') + ' <button id="useAemetLink" type="button">Usar AEMET</button>';
+          const link = el('useAemetLink');
+          if (link) link.addEventListener('click', () => el('openKeyBtn').click());
+        }
+      }
+
+      function renderWeather(data) {
+        el('heroCity').textContent = data.prov ? `${data.name} (${data.prov})` : data.name;
+        el('heroTemp').textContent = `${Math.round(data.temp)}°`;
+        el('heroIcon').innerHTML = iconSvg(data.icon);
+        el('heroDesc').textContent = `${data.desc} · previsto a las ${data.timeLabel}`;
+        el('metaFeels').textContent = `${Math.round(data.feels)}°`;
+        el('metaHum').textContent = `${Math.round(data.humidity)} %`;
+        el('metaWind').textContent = `${Math.round(data.windSpeed)} km/h ${data.windDir}`;
+        el('metaRain').textContent = `${Math.round(data.rainProb)} %`;
+
+        el('hoursStrip').innerHTML = data.hours.map((h, idx) => `
+          <div class="hour-tile${idx === 0 ? ' now' : ''}">
+            <div class="hour-lbl">${h.label}</div>
+            ${iconSvg(h.icon)}
+            <div class="hour-t">${Math.round(h.temp)}°</div>
+            <div class="hour-r">${Math.round(h.rain)} %</div>
+          </div>
+        `).join('');
+
+        const minAll = Math.min(...data.days.map(d => d.min));
+        const maxAll = Math.max(...data.days.map(d => d.max));
+        const span = Math.max(1, maxAll - minAll);
+
+        el('daysList').innerHTML = data.days.map(d => {
+          const left = ((d.min - minAll) / span) * 100;
+          const width = Math.max(8, ((d.max - d.min) / span) * 100);
+          return `
+            <div class="day-row">
+              <div class="day-name">${d.name}</div>
+              ${iconSvg(d.icon)}
+              <div class="day-rain">${Math.round(d.rain)} %</div>
+              <div class="bar-bg"><div class="bar-fg" style="left:${left}%;width:${width}%"></div></div>
+              <div class="day-min">${Math.round(d.min)}°</div>
+              <div class="day-max">${Math.round(d.max)}°</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      async function fetchOpenMeteo(city) {
+        let lat = city.lat, lon = city.lon;
+        if (typeof lat !== 'number' || typeof lon !== 'number') {
+          const qName = encodeURIComponent(`${city.name} Spain`);
+          const gRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${qName}&count=1&language=es`);
+          const gJson = await gRes.json();
+          const hit = gJson.results && gJson.results[0];
+          if (!hit) throw new Error('Municipio no localizado en Open-Meteo');
+          lat = hit.latitude;
+          lon = hit.longitude;
+          city.lat = lat;
+          city.lon = lon;
+          if (!city.prov && hit.admin2) city.prov = hit.admin2;
+        }
+
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=7`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Error Open-Meteo ' + res.status);
+        const j = await res.json();
+
+        const cur = j.current || {};
+        const hTimes = (j.hourly && j.hourly.time) || [];
+        const nowIso = (cur.time || '').slice(0, 13);
+        let startIdx = hTimes.findIndex(t => t.startsWith(nowIso));
+        if (startIdx < 0) startIdx = 0;
+
+        const hours = [];
+        for (let i = startIdx; i < Math.min(hTimes.length, startIdx + 24); i++) {
+          const dt = new Date(hTimes[i]);
+          const isToday = dt.getDate() === new Date().getDate();
+          const hh = String(dt.getHours()).padStart(2, '0') + 'h';
+          const wc = (j.hourly.weather_code || [])[i] || 0;
+          const isDay = (j.hourly.is_day || [])[i] ?? 1;
+          hours.push({
+            label: isToday ? hh : `${dt.toLocaleDateString('es-ES', { weekday: 'short' })} ${hh}`,
+            temp: (j.hourly.temperature_2m || [])[i] ?? cur.temperature_2m ?? 10,
+            rain: (j.hourly.precipitation_probability || [])[i] ?? 0,
+            icon: wc >= 51 ? 'rain' : wc >= 2 ? 'cloud' : (isDay ? 'sun' : 'moon')
+          });
+        }
+
+        const dTimes = (j.daily && j.daily.time) || [];
+        const days = dTimes.map((t, i) => {
+          const dt = new Date(t + 'T12:00:00');
+          const name = i === 0 ? 'Hoy' : dt.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+          const wc = (j.daily.weather_code || [])[i] || 0;
+          return {
+            name,
+            min: (j.daily.temperature_2m_min || [])[i] ?? 5,
+            max: (j.daily.temperature_2m_max || [])[i] ?? 15,
+            rain: (j.daily.precipitation_probability_max || [])[i] ?? 0,
+            icon: wc >= 51 ? 'rain' : wc >= 2 ? 'cloud' : 'sun'
+          };
+        });
+
+        const wcCur = cur.weather_code || 0;
+        const desc = wcCur >= 61 ? 'Lluvia' : wcCur >= 51 ? 'Llovizna' : wcCur >= 3 ? 'Cubierto' : wcCur >= 1 ? 'Intervalos nubosos' : 'Despejado';
+        const timeLabel = (cur.time || '').slice(11, 16) || 'ahora';
+
+        setSourceBadge(false, 'Datos de Open-Meteo.com, no de AEMET.');
+        renderWeather({
+          name: city.name,
+          prov: city.prov || '',
+          temp: cur.temperature_2m ?? 10,
+          feels: cur.apparent_temperature ?? cur.temperature_2m ?? 10,
+          humidity: cur.relative_humidity_2m ?? 60,
+          windSpeed: cur.wind_speed_10m ?? 8,
+          windDir: degToDir(cur.wind_direction_10m || 0),
+          rainProb: hours[0] ? hours[0].rain : (days[0] ? days[0].rain : 0),
+          desc,
+          timeLabel,
+          icon: wcCur >= 51 ? 'rain' : wcCur >= 2 ? 'cloud' : (cur.is_day ? 'sun' : 'moon'),
+          hours,
+          days
+        });
+      }
+
+      async function fetchAemet(city) {
+        const url = `https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio/diaria/${city.ine}?api_key=${encodeURIComponent(apiKey)}`;
+        const r1 = await fetch(url);
+        if (!r1.ok) throw new Error('HTTP ' + r1.status);
+        const j1 = await r1.json();
+        if (!j1.datos) throw new Error(j1.descripcion || 'Sin enlace AEMET');
+        const r2 = await fetch(j1.datos);
+        if (!r2.ok) throw new Error('HTTP datos ' + r2.status);
+        const arr = await r2.json();
+        const root = arr[0];
+        const dias = (root.prediccion && root.prediccion.dia) || [];
+        const d0 = dias[0] || {};
+        const nowH = new Date().getHours();
+
+        const tempMap = new Map();
+        if (d0.temperatura && Array.isArray(d0.temperatura.dato)) {
+          d0.temperatura.dato.forEach(x => tempMap.set(parseInt(x.hora, 10), x.value));
+        }
+        const rainByHour = new Array(24).fill(0);
+        if (Array.isArray(d0.probPrecipitacion)) {
+          d0.probPrecipitacion.forEach(p => {
+            const val = parseInt(p.value, 10) || 0;
+            const [a, b] = String(p.periodo || '00-24').split('-').map(n => parseInt(n, 10));
+            for (let h = (isNaN(a) ? 0 : a); h < Math.min(24, isNaN(b) ? 24 : b); h++) rainByHour[h] = val;
+          });
+        }
+
+        const hours = [];
+        for (let i = 0; i < 12; i++) {
+          const h = (nowH + i) % 24;
+          hours.push({
+            label: String(h).padStart(2, '0') + 'h',
+            temp: tempMap.get(h) ?? (d0.temperatura ? d0.temperatura.maxima : 12),
+            rain: rainByHour[h],
+            icon: rainByHour[h] >= 50 ? 'rain' : (h >= 20 || h < 7 ? 'moon' : 'cloud')
+          });
+        }
+
+        const days = dias.slice(0, 7).map((d, i) => {
+          const maxRain = Array.isArray(d.probPrecipitacion)
+            ? Math.max(0, ...d.probPrecipitacion.map(x => parseInt(x.value, 10) || 0))
+            : 0;
+          const dt = new Date(d.fecha);
+          return {
+            name: i === 0 ? 'Hoy' : dt.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }),
+            min: d.temperatura ? d.temperatura.minima : 5,
+            max: d.temperatura ? d.temperatura.maxima : 15,
+            rain: maxRain,
+            icon: maxRain >= 50 ? 'rain' : 'cloud'
+          };
+        });
+
+        const estado = (d0.estadoCielo && d0.estadoCielo[0] && d0.estadoCielo[0].descripcion) || 'Predicción AEMET';
+        const viento = (d0.viento && d0.viento[0]) || {};
+        setSourceBadge(true, `Predicción de AEMET elaborada para ${root.nombre || city.name}. Fuente: AEMET.`);
+        renderWeather({
+          name: root.nombre || city.name,
+          prov: root.provincia || city.prov || '',
+          temp: tempMap.get(nowH) ?? (d0.temperatura ? d0.temperatura.maxima : 12),
+          feels: tempMap.get(nowH) ?? (d0.temperatura ? d0.temperatura.maxima : 12),
+          humidity: d0.humedadRelativa ? d0.humedadRelativa.maxima : 65,
+          windSpeed: viento.velocidad || 10,
+          windDir: viento.direccion || '',
+          rainProb: rainByHour[nowH] || (days[0] ? days[0].rain : 0),
+          desc: estado,
+          timeLabel: String(nowH).padStart(2, '0') + ':00',
+          icon: rainByHour[nowH] >= 50 ? 'rain' : (nowH >= 20 || nowH < 7 ? 'moon' : 'cloud'),
+          hours,
+          days
+        });
+      }
+
+      async function loadWeather(city) {
+        currentCity = city;
+        safeSet(CITY_STORAGE, JSON.stringify(city));
+        renderSelect();
+
+        if (apiKey) {
+          try {
+            await fetchAemet(city);
+            return;
+          } catch (err) {
+            toast('AEMET no disponible (' + err.message + '), usando Open-Meteo');
+          }
+        }
+        try {
+          await fetchOpenMeteo(city);
+        } catch (err) {
+          toast('Error cargando previsión: ' + err.message);
+        }
+      }
+
+      function renderSimRadar(label) {
+        el('radarBox').innerHTML = `
+          <span class="radar-tag">RESPALDO · ${label}</span>
+          <svg viewBox="0 0 400 300" style="width:100%;height:100%">
+            <circle cx="200" cy="150" r="105" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 6"/>
+            <circle cx="200" cy="150" r="60" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+            <path d="M125 125 Q165 88 215 112 T275 145 Q245 188 188 182 Z" fill="#0284c7" opacity="0.5"/>
+            <circle cx="198" cy="142" r="16" fill="#22c55e" opacity="0.65"/>
+            <text x="200" y="276" text-anchor="middle" fill="#64748b" font-size="11">Configura API Key para imagen oficial AEMET</text>
+          </svg>
+        `;
+      }
+
+      async function loadRadar() {
+        const val = el('radarSelect').value;
+        const label = el('radarSelect').options[el('radarSelect').selectedIndex].text;
+        if (!apiKey) {
+          renderSimRadar(label);
+          return;
+        }
+        el('radarBox').innerHTML = `<span class="radar-tag">Cargando ${label}...</span>`;
+        try {
+          const path = val === 'nacional' ? '/api/red/radar/nacional' : `/api/red/radar/regional/${val}`;
+          const r1 = await fetch(`https://opendata.aemet.es/opendata${path}?api_key=${encodeURIComponent(apiKey)}`);
+          if (!r1.ok) throw new Error('HTTP ' + r1.status);
+          const j1 = await r1.json();
+          if (!j1.datos) throw new Error(j1.descripcion || 'Sin radar');
+          el('radarBox').innerHTML = `
+            <span class="radar-tag">AEMET · ${label}</span>
+            <img src="${j1.datos}" alt="Radar AEMET" onerror="this.parentElement.innerHTML='<span class=radar-tag>Error de imagen</span>'">
+          `;
+        } catch (_) {
+          renderSimRadar(label);
+        }
+      }
+
+      function handleSearch() {
+        const q = el('searchInput').value.trim();
+        if (!q) return loadWeather(currentCity);
+        const codeMatch = q.match(/^(\d{5})/);
+        if (codeMatch) {
+          const ine = codeMatch[1];
+          const found = catalogo.find(m => m.ine === ine);
+          return loadWeather(found || { ine, name: 'Municipio ' + ine, prov: '' });
+        }
+        const nq = norm(q);
+        const match =
+          catalogo.find(m => norm(m.name) === nq) ||
+          catalogo.find(m => norm(m.name).includes(nq));
+        if (match) return loadWeather(match);
+        toast('No encontrado. Prueba con su código INE de 5 dígitos.');
+      }
+
+      el('searchInput').addEventListener('input', () => {
+        const nq = norm(el('searchInput').value.trim());
+        const dl = el('municipiosDatalist');
+        if (nq.length < 2) { dl.innerHTML = ''; return; }
+        const matches = catalogo.filter(m => norm(m.name).includes(nq) || m.ine.startsWith(nq)).slice(0, 15);
+        dl.innerHTML = matches.map(m => `<option value="${m.ine} - ${m.name}"></option>`).join('');
+      });
+
+      el('citySelect').addEventListener('change', (e) => {
+        const found = FEATURED.find(c => c.ine === e.target.value);
+        if (found) loadWeather(found);
+      });
+      el('verBtn').addEventListener('click', handleSearch
+);
+      el('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSearch(); });
+      el('radarSelect').addEventListener('change', loadRadar);
+      el('refreshRadarBtn').addEventListener('click', loadRadar);
+
+      const closeModal = () => el('keyModal').classList.remove('open');
+      el('openKeyBtn').addEventListener('click', () => {
+        el('apiKeyInput').value = apiKey;
+        el('keyModal').classList.add('open');
+      });
+      el('closeKeyBtn').addEventListener('click', closeModal);
+      el('saveKeyBtn').addEventListener('click', () => {
+        apiKey = el('apiKeyInput').value.trim();
+        if (apiKey) safeSet(KEY_STORAGE, apiKey); else safeDel(KEY_STORAGE);
+        closeModal();
+        loadWeather(currentCity);
+        loadRadar();
+      });
+      el('clearKeyBtn').addEventListener('click', () => {
+        apiKey = '';
+        safeDel(KEY_STORAGE);
+        el('apiKeyInput').value = '';
+        closeModal();
+        loadWeather(currentCity);
+        loadRadar();
+      });
+      el('syncMunBtn').addEventListener('click', () => loadCatalogoINE(true));
+      el('useAemetLink').addEventListener('click', () => el('openKeyBtn').click());
+
+      renderSelect();
+      updateCatalogCounter();
+      loadCatalogoINE();
+      loadWeather(currentCity);
+      loadRadar();
+    })();
+  </script>
+</body>
+</html>
