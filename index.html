@@ -889,7 +889,12 @@
             return {
               name: fecha === hoy ? 'Hoy' : new Date(fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }),
               min: Number(d.temperatura.minima), max: Number(d.temperatura.maxima),
-              rain, icon: rain >= 50 ? 'rain' : 'cloud'
+                            rain, icon: (() => {
+                const cielos = d.estadoCielo || [];
+                const c = ['12-24', '00-24'].map(p => cielos.find(x => x.periodo === p && x.descripcion)).find(Boolean) || cielos.find(x => x.descripcion);
+                const txt = c ? c.descripcion : '';
+                return /lluvia|llovizna|tormenta|chubasco|nieve/i.test(txt) ? 'rain' : /despejado|poco nuboso/i.test(txt) ? 'sun' : 'cloud';
+              })()
             };
           });
 
