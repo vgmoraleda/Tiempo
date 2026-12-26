@@ -934,7 +934,58 @@
         }
       }
       const cargarTiempo = loadWeather;
-      loadWeather = (city) => { cargarSol(city); return cargarTiempo(city); };  renderSelect();
+      loadWeather = (city) => { cargarSol(city); return cargarTiempo(city); };       const favs = () => { try { return JSON.parse(safeGet('favoritos')) || []; } catch (_) { return []; } };
+      favs().forEach(c => { if (!FEATURED.some(f => f.ine === c.ine)) FEATURED.push({ ...c, fav: true }); });
+
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'btn-sec';
+      document.querySelector('.search-row').after(favBtn);
+      const textoFav = () => {
+        const f = FEATURED.find(c => c.ine === currentCity.ine);
+        favBtn.textContent = !f ? '☆ Guardar en favoritos' : f.fav ? '★ Quitar de favoritos' : '★ Ya está en la lista';
+      };
+      favBtn.addEventListener('click', () => {
+        const i = FEATURED.findIndex(c => c.ine === currentCity.ine);
+        if (i < 0) FEATURED.push({ ine: currentCity.ine, name: currentCity.name, prov: currentCity.prov, fav: true });
+        else if (FEATURED[i].fav) FEATURED.splice(i, 1);
+        safeSet('favoritos', JSON.stringify(FEATURED.filter(c => c.fav)));
+        renderSelect();
+        textoFav();
+      });
+
+      const avisos = document.createElement('section');
+      avisos.className = 'card';
+      avisos.style.borderColor = '#fcd34d';
+      document.querySelector('.hero').before(avisos);
+
+      const grafica = document.createElement('section');
+      grafica.className = 'card';
+      el('hoursStrip').closest('section').after(grafica);
+
+      const pintar = renderWeather;
+      renderWeather = (data) => {
+        pintar(data);
+        textoFav();
+
+        const lista = [];
+        data.days.forEach(d => {
+          if (Number(d.min) < 2) lista.push(`❄️ ${d.name}: riesgo de helada, mínima ${Math.round(d.min)}°`);
+          if (Number(d.rain) >= 60) lista.push(`🌧️ ${d.name}: lluvia probable, ${Math.round(d.rain)} %`);
+        });
+        avisos.style.display = lista.length ? '' : 'none';
+        avisos.innerHTML = '<div class="section-h">Avisos</div>' + lista.map(t => `<div style="padding:4px 0">${t}</div>`).join('');
+
+        const t = data.hours.map(h => Number(h.temp));
+        const min = Math.min(...t), rango = Math.max(1, Math.max(...t) - min);
+        const x = i => 14 + i * 292 / Math.max(1, t.length - 1);
+        const y = v => 100 - (v - min) / rango * 75;
+        grafica.innerHTML = '<div class="section-h">Temperatura por horas</div>' +
+          `<svg viewBox="0 0 320 130" style="width:100%"><polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${t.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>` +
+          t.map((v, i) => i % 3 ? '' : `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#f59e0b"/><text x="${x(i)}" y="${y(v) - 8}" text-anchor="middle" font-size="11" fill="#f1f5f9">${Math.round(v)}°</text><text x="${x(i)}" y="122" text-anchor="middle" font-size="10" fill="#94a3b8">${data.hours[i].label.slice(-3)}</text>`).join('') +
+          '</svg>';
+      };
+      renderSelect();
       updateCatalogCounter();
       loadCatalogoINE();
       loadWeather(currentCity);
