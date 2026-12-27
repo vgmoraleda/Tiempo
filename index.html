@@ -416,7 +416,9 @@
       }
 
       function iconSvg(kind) {
-        if (kind === 'moon') {
+               if (kind === 'partly') {
+          return '<svg viewBox="0 0 64 64"><circle cx="24" cy="24" r="14" fill="#fbbf24"/><path fill="#cbd5e1" d="M22 50h28a9 9 0 0 0 0-18 12 12 0 0 0-22-2 10 10 0 0 0-6 20z"/></svg>';
+        } if (kind === 'moon') {
           return '<svg viewBox="0 0 64 64"><path fill="#f8fafc" d="M44 41a18 18 0 0 1-17-28 19 19 0 1 0 24 24 18 18 0 0 1-7 4z"/></svg>';
         }
         if (kind === 'rain') {
@@ -893,7 +895,7 @@
                 const cielos = d.estadoCielo || [];
                 const c = ['12-24', '00-24'].map(p => cielos.find(x => x.periodo === p && x.descripcion)).find(Boolean) || cielos.find(x => x.descripcion);
                 const txt = c ? c.descripcion : '';
-                return /lluvia|llovizna|tormenta|chubasco|nieve/i.test(txt) ? 'rain' : /despejado|poco nuboso/i.test(txt) ? 'sun' : 'cloud';
+                                return /lluvia|llovizna|tormenta|chubasco|nieve/i.test(txt) ? 'rain' : /despejado|poco nuboso/i.test(txt) ? 'sun' : /nubes altas|intervalos/i.test(txt) ? 'partly' : 'cloud';
               })()
             };
           });
