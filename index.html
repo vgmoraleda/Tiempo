@@ -1000,6 +1000,24 @@
       el('radarBox').after(windy);
            el('radarBox').style.display = 'none';
       document.querySelector('.radar-controls').style.display = 'none';
+            let aemetError = '';
+      const aemetOriginal = fetchAemet;
+      fetchAemet = async (city) => {
+        try { await aemetOriginal(city); aemetError = ''; }
+        catch (e) { aemetError = e.message; throw e; }
+      };
+      const meteoOriginal = fetchOpenMeteo;
+      fetchOpenMeteo = async (city) => {
+        if (typeof city.lat !== 'number') {
+          const nombre = encodeURIComponent(city.name.split(', ').reverse().join(' '));
+          const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${nombre}&countryCode=ES&count=10&language=es`)).json();
+          const lista = g.results || [];
+          const sitio = lista.find(x => norm(x.admin2).includes(norm(city.prov))) || lista[0];
+          if (sitio) { city.lat = sitio.latitude; city.lon = sitio.longitude; }
+        }
+        await meteoOriginal(city);
+        el('sourceLine').append(apiKey ? ` AEMET ha fallado: ${aemetError}` : ' No hay clave guardada.');
+      };
       renderSelect();
       updateCatalogCounter();
       loadCatalogoINE();
